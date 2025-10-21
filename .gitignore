@@ -1,0 +1,53 @@
+# Build directories
+build_*/
+build_openmp/
+build_serial/
+build_cpp_serial/
+
+# CMake generated files
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+Makefile
+*.cmake
+!CMakeLists.txt
+!CMakeLists_cpp_serial.txt
+!CMakeListsLinux.txt
+
+# Compiled binaries
+dot_*
+mat_*
+norm2
+axpy
+*_serial
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Temporary files
+*.tmp
+*.temp
+*.log
+
+# Kokkos build artifacts
+kokkos/
+libimpl_git_version.a
+git-state.txt
+
+# Test outputs
+*.out
+*.err
+test_results/
+
+# Backup files
+*.bak
+*.backup

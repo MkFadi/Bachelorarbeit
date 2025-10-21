@@ -1,0 +1,39 @@
+cmake_minimum_required(VERSION 3.20)
+
+# Project name für C++ Serial Implementierungen
+project(cpp_serial_project)
+
+set(PROBLEM_SIZE 100000000 CACHE STRING "Problem size for the computation")
+
+# C++ Serial Versionen (alle in src/cpp_implementations/)
+# Diese werden mit clang kompiliert, OHNE Kokkos, OHNE OpenMP
+
+add_executable(dot_random_serial src/cpp_implementations/dot_random_serial.cpp)
+target_include_directories(dot_random_serial PRIVATE include/)
+target_compile_definitions(dot_random_serial PRIVATE PROBLEM_SIZE=${PROBLEM_SIZE})
+set_target_properties(dot_random_serial PROPERTIES COMPILE_FLAGS "-O3 -DNDEBUG -fno-openmp")
+
+add_executable(dot_pattern_serial src/cpp_implementations/dot_pattern_serial.cpp)
+target_include_directories(dot_pattern_serial PRIVATE include/)
+target_compile_definitions(dot_pattern_serial PRIVATE PROBLEM_SIZE=${PROBLEM_SIZE})
+set_target_properties(dot_pattern_serial PROPERTIES COMPILE_FLAGS "-O3 -DNDEBUG -fno-openmp")
+
+add_executable(matmul_serial src/cpp_implementations/matmul_serial.cpp)
+target_include_directories(matmul_serial PRIVATE include/)
+target_compile_definitions(matmul_serial PRIVATE PROBLEM_SIZE=${PROBLEM_SIZE})
+set_target_properties(matmul_serial PROPERTIES COMPILE_FLAGS "-O3 -DNDEBUG -fno-openmp")
+
+add_executable(matmul_transpose_serial src/cpp_implementations/matmul_transpose_serial.cpp)
+target_include_directories(matmul_transpose_serial PRIVATE include/)
+target_compile_definitions(matmul_transpose_serial PRIVATE PROBLEM_SIZE=${PROBLEM_SIZE})
+set_target_properties(matmul_transpose_serial PROPERTIES COMPILE_FLAGS "-O3 -DNDEBUG -fno-openmp")
+
+add_executable(norm2_serial src/cpp_implementations/norm2_serial.cpp)
+target_include_directories(norm2_serial PRIVATE include/)
+target_compile_definitions(norm2_serial PRIVATE PROBLEM_SIZE=${PROBLEM_SIZE})
+set_target_properties(norm2_serial PROPERTIES COMPILE_FLAGS "-O3 -DNDEBUG -fno-openmp")
+
+# Set the build type to Release with O3 optimization
+set(CMAKE_BUILD_TYPE Release)
+set(CMAKE_CXX_FLAGS_RELEASE "-O3 -DNDEBUG")
+set(CMAKE_C_FLAGS_RELEASE "-O3 -DNDEBUG")
