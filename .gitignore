@@ -14,12 +14,12 @@ Makefile
 !CMakeLists_cpp_serial.txt
 !CMakeListsLinux.txt
 
-# Compiled binaries
-dot_*
-mat_*
-norm2
-axpy
-*_serial
+# Compiled binaries (only in build directories)
+build_*/dot_*
+build_*/mat_*
+build_*/norm2
+build_*/axpy
+build_*/*_serial
 
 # IDE files
 .vscode/
