@@ -290,8 +290,6 @@ export OMP_PLACES=cores
 - norm2
 - mat_mul
 - mat_mul_transp
-- spmv (falls vorhanden)
-- spmv_transp (falls vorhanden)
 
 ### Nach nativem C++-Build (build_cpp)
 
