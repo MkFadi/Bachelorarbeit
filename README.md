@@ -393,6 +393,28 @@ sudo apt install libomp-dev
 
 ---
 
-## Lizenz
+## Lizenz und Urheberrecht
 
-Dieses Projekt ist Teil einer Bachelorarbeit. Bei Verwendung in akademischen Arbeiten bitte entsprechend zitieren.
+Copyright (c) 2025 Fadi Mekdad - Alle Rechte vorbehalten.
+
+Dieses Projekt ist Teil einer Bachelorarbeit.
+
+### Nutzungsbedingungen
+
+- Der Quellcode darf ohne ausdrueckliche schriftliche Genehmigung des Autors NICHT kopiert, modifiziert, verteilt oder anderweitig verwendet werden.
+- Das Ansehen des Codes zu Lernzwecken ist gestattet.
+- Fuer jegliche Nutzung, die ueber das reine Ansehen hinausgeht, ist eine Genehmigung erforderlich.
+
+### Kontakt
+
+Bei Interesse an der Nutzung dieses Codes oder bei Fragen zur Bachelorarbeit:
+- GitHub: [@MkFadi](https://github.com/MkFadi)
+
+### Akademische Zitierung
+
+Bei Referenzierung in akademischen Arbeiten bitte wie folgt zitieren:
+
+```
+Kokkos BLAS Performance-Analyse Framework (2025)
+GitHub: https://github.com/MkFadi/Bachelorarbeit
+```
