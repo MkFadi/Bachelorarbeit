@@ -3,23 +3,23 @@
 #include <iostream>
 #include <random>
 #include <vector>
-#include <cstdint>
 
 #ifndef PROBLEM_SIZE
 #define PROBLEM_SIZE 1000
 #endif
 
 // Serial transponierte Matrix-Vektor-Multiplikation: y = A^T * x
-// Statt Zeilen mit Vektor zu multiplizieren, multiplizieren wir Spalten mit Vektor
-void serial_matrix_transpose_vector_mult(const std::vector<std::vector<double>>& A, 
-                                       const std::vector<double>& x, 
-                                       std::vector<double>& y) {
-    // A^T * x: Ergebnis-Vektor hat Größe A[0].size() (Spalten der ursprünglichen Matrix)
-    for (std::size_t j = 0; j < A[0].size(); ++j) {
+// A ist 1D-Array im Row-Major Layout: A[i*N + j]
+// A^T bedeutet: Wir multiplizieren Spalten statt Zeilen
+void serial_matrix_transpose_vector_mult(const std::vector<double>& A, 
+                                        const std::vector<double>& x, 
+                                        std::vector<double>& y,
+                                        std::size_t N) {
+    // Für jede Spalte j der Matrix A (= Zeile j der transponierten Matrix)
+    for (std::size_t j = 0; j < N; ++j) {
         double sum = 0.0;
-        // Für jede Spalte j der Matrix A
-        for (std::size_t i = 0; i < A.size(); ++i) {
-            sum += A[i][j] * x[i];  // A(i,j) ist A^T(j,i)
+        for (std::size_t i = 0; i < N; ++i) {
+            sum += A[i * N + j] * x[i];  // A^T(j,i) = A(i,j)
         }
         y[j] = sum;
     }
@@ -37,37 +37,41 @@ int main(int argc, char* argv[]) {
     std::cout << "Matrix size: " << N << "x" << N << " (transposed)" << "\n";
     std::cout << "Concurrency (threads): 1" << "\n";
 
-    auto t0_host = std::chrono::high_resolution_clock::now();
+    using clock = std::chrono::high_resolution_clock;
+
     // Host-Daten: reproduzierbare Zufallszahlen
     std::mt19937 gen(42);
     std::uniform_real_distribution<double> dist(2.0, 5.0);
     
-    // Matrix A (N x N) und Vektor x (N)
-    std::vector<std::vector<double>> A(N, std::vector<double>(N));
+    // Matrix A (N x N) als 1D-Array im Row-Major Layout
+    auto t0_alloc = clock::now();
+    std::vector<double> A(N * N);
     std::vector<double> x(N);
     std::vector<double> y(N);
-    
+    auto t1_alloc = clock::now();
+    double ms_alloc = std::chrono::duration<double, std::milli>(t1_alloc - t0_alloc).count();
+    std::cout << "Allocation time: " << ms_alloc << " ms\n";
+
+    auto t0_init = clock::now();
     for (std::size_t i = 0; i < N; ++i) {
         for (std::size_t j = 0; j < N; ++j) {
-            A[i][j] = dist(gen);
+            A[i * N + j] = dist(gen);  // Row-Major: Zeile i, Spalte j
         }
         x[i] = dist(gen);
     }
-    
-    auto t1_host = std::chrono::high_resolution_clock::now();
-    auto ms_host = std::chrono::duration_cast<std::chrono::milliseconds>(t1_host - t0_host).count();
-    std::cout << "Host time: " << ms_host << " ms\n";
-
-    using clock = std::chrono::high_resolution_clock;
+    auto t1_init = clock::now();
+    double ms_init = std::chrono::duration<double, std::milli>(t1_init - t0_init).count();
+    std::cout << "Initialization time: " << ms_init << " ms\n";
+    std::cout << "Allocation + Initialization time: " << (ms_alloc + ms_init) << " ms\n";
 
     // Optionales Warmup (nicht mitzählen, stabilisiert Caches etc.)
-    serial_matrix_transpose_vector_mult(A, x, y);
+    serial_matrix_transpose_vector_mult(A, x, y, N);
 
     double total_ms = 0.0;
     auto t0_loop = clock::now();
 
     for (int r = 0; r < repeats; ++r) {
-        serial_matrix_transpose_vector_mult(A, x, y);
+        serial_matrix_transpose_vector_mult(A, x, y, N);
     }
     
     auto t1_loop = clock::now();

@@ -31,30 +31,39 @@ int main(int argc, char* argv[]) {
     std::cout << "Problem size: " << N << "\n";
     std::cout << "Concurrency (threads): 1" << "\n";
 
-    auto t0_host = std::chrono::high_resolution_clock::now();
+    using clock = std::chrono::high_resolution_clock;
+
     // Host-Daten: reproduzierbare Zufallszahlen
     std::mt19937 gen(42);
-    std::uniform_real_distribution<double> dist(0.0, 1.0);
+    std::uniform_real_distribution<double> dist(2.0, 5.0);
+
+    auto t0_alloc = clock::now();
     std::vector<double> hx(N), hy(N);
+    auto t1_alloc = clock::now();
+    double ms_alloc = std::chrono::duration<double, std::milli>(t1_alloc - t0_alloc).count();
+    std::cout << "Allocation time: " << ms_alloc << " ms\n";
+
+    auto t0_init = clock::now();
     for (std::size_t i = 0; i < N; ++i) {
         hx[i] = dist(gen);
         hy[i] = dist(gen);
     }
-    auto t1_host = std::chrono::high_resolution_clock::now();
-    auto ms_host = std::chrono::duration_cast<std::chrono::milliseconds>(t1_host - t0_host).count();
-    std::cout << "Host time: " << ms_host << " ms\n";
+    auto t1_init = clock::now();
+    double ms_init = std::chrono::duration<double, std::milli>(t1_init - t0_init).count();
+    std::cout << "Initialization time: " << ms_init << " ms\n";
+    std::cout << "Allocation + Initialization time: " << (ms_alloc + ms_init) << " ms\n";
 
     // Optionales Warmup (nicht mitzählen, stabilisiert Caches)
     double dot = cpp_dot(hx, hy);
 
     double total_ms = 0.0;
-    auto t0_loop = std::chrono::high_resolution_clock::now();
+    auto t0_loop = clock::now();
 
     for (int r = 0; r < repeats; ++r) {
         dot = cpp_dot(hx, hy);
     }
     
-    auto t1_loop = std::chrono::high_resolution_clock::now();
+    auto t1_loop = clock::now();
     total_ms = std::chrono::duration<double, std::milli>(t1_loop - t0_loop).count();
     double avg_ms = total_ms / repeats;
     

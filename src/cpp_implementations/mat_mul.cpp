@@ -1,4 +1,4 @@
-// matmul_transpose_serial.cpp - C++ Serial Version für transponierte Matrix-Vektor-Multiplikation (A^T * x)
+// matmul_serial.cpp - C++ Serial Version für Matrix-Vektor-Multiplikation (A * x)
 #include <chrono>
 #include <iostream>
 #include <random>
@@ -9,19 +9,18 @@
 #define PROBLEM_SIZE 1000
 #endif
 
-// Serial transponierte Matrix-Vektor-Multiplikation: y = A^T * x
-// Statt Zeilen mit Vektor zu multiplizieren, multiplizieren wir Spalten mit Vektor
-void serial_matrix_transpose_vector_mult(const std::vector<std::vector<double>>& A, 
-                                       const std::vector<double>& x, 
-                                       std::vector<double>& y) {
-    // A^T * x: Ergebnis-Vektor hat Größe A[0].size() (Spalten der ursprünglichen Matrix)
-    for (std::size_t j = 0; j < A[0].size(); ++j) {
+// Serial Matrix-Vektor-Multiplikation: y = A * x
+// A ist 1D-Array im Row-Major Layout: A[i*N + j]
+void serial_matrix_vector_mult(const std::vector<double>& A, 
+                              const std::vector<double>& x, 
+                              std::vector<double>& y,
+                              std::size_t N) {
+    for (std::size_t i = 0; i < N; ++i) {
         double sum = 0.0;
-        // Für jede Spalte j der Matrix A
-        for (std::size_t i = 0; i < A.size(); ++i) {
-            sum += A[i][j] * x[i];  // A(i,j) ist A^T(j,i)
+        for (std::size_t j = 0; j < N; ++j) {
+            sum += A[i * N + j] * x[j];  // Row-Major: Zeile i, Spalte j
         }
-        y[j] = sum;
+        y[i] = sum;
     }
 }
 
@@ -34,40 +33,44 @@ int main(int argc, char* argv[]) {
 
     // Meta-Infos
     std::cout << "Execution space: Serial C++" << "\n";
-    std::cout << "Matrix size: " << N << "x" << N << " (transposed)" << "\n";
+    std::cout << "Matrix size: " << N << "x" << N << "\n";
     std::cout << "Concurrency (threads): 1" << "\n";
 
-    auto t0_host = std::chrono::high_resolution_clock::now();
+    using clock = std::chrono::high_resolution_clock;
+
     // Host-Daten: reproduzierbare Zufallszahlen
     std::mt19937 gen(42);
     std::uniform_real_distribution<double> dist(2.0, 5.0);
     
-    // Matrix A (N x N) und Vektor x (N)
-    std::vector<std::vector<double>> A(N, std::vector<double>(N));
+    // Matrix A (N x N) als 1D-Array im Row-Major Layout
+    auto t0_alloc = clock::now();
+    std::vector<double> A(N * N);
     std::vector<double> x(N);
     std::vector<double> y(N);
-    
+    auto t1_alloc = clock::now();
+    double ms_alloc = std::chrono::duration<double, std::milli>(t1_alloc - t0_alloc).count();
+    std::cout << "Allocation time: " << ms_alloc << " ms\n";
+
+    auto t0_init = clock::now();
     for (std::size_t i = 0; i < N; ++i) {
         for (std::size_t j = 0; j < N; ++j) {
-            A[i][j] = dist(gen);
+            A[i * N + j] = dist(gen);  // Row-Major: Zeile i, Spalte j
         }
         x[i] = dist(gen);
     }
-    
-    auto t1_host = std::chrono::high_resolution_clock::now();
-    auto ms_host = std::chrono::duration_cast<std::chrono::milliseconds>(t1_host - t0_host).count();
-    std::cout << "Host time: " << ms_host << " ms\n";
-
-    using clock = std::chrono::high_resolution_clock;
+    auto t1_init = clock::now();
+    double ms_init = std::chrono::duration<double, std::milli>(t1_init - t0_init).count();
+    std::cout << "Initialization time: " << ms_init << " ms\n";
+    std::cout << "Allocation + Initialization time: " << (ms_alloc + ms_init) << " ms\n";
 
     // Optionales Warmup (nicht mitzählen, stabilisiert Caches etc.)
-    serial_matrix_transpose_vector_mult(A, x, y);
+    serial_matrix_vector_mult(A, x, y, N);
 
     double total_ms = 0.0;
     auto t0_loop = clock::now();
 
     for (int r = 0; r < repeats; ++r) {
-        serial_matrix_transpose_vector_mult(A, x, y);
+        serial_matrix_vector_mult(A, x, y, N);
     }
     
     auto t1_loop = clock::now();
@@ -81,11 +84,11 @@ int main(int argc, char* argv[]) {
     }
     std::cout << "\n";
     
-    std::cout << "Matrix^T-Vector time total: " << total_ms << " ms\n";
-    std::cout << "Matrix^T-Vector time average (" << repeats << " runs): " << avg_ms << " ms\n";
+    std::cout << "Matrix-Vector time total: " << total_ms << " ms\n";
+    std::cout << "Matrix-Vector time average (" << repeats << " runs): " << avg_ms << " ms\n";
 
     // Performance-Metriken
-    // A^T * x: N*N Multiplikationen + N*N Additionen = 2*N*N FLOPS
+    // Matrix-Vektor: N*N Multiplikationen + N*N Additionen = 2*N*N FLOPS
     double flops = 2.0 * N * N * repeats;
     double gflops = flops / (total_ms / 1000.0) / 1e9;
     std::cout << "Performance: " << gflops << " GFLOP/s\n";

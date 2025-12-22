@@ -1,12 +1,10 @@
-// dot_matrix_transp.cpp - Kokkos Version für transponierte Matrix-Vektor-Multiplikation (A^T * x)
+// mat_mul_transp.cpp - Kokkos Version für transponierte Matrix-Vektor-Multiplikation (A^T * x)
 #include <Kokkos_Core.hpp>
 #include <chrono>
 #include <iostream>
 #include <random>
 #include <vector>
-#include <cstdint>
 
-// compile-time fallback
 #ifndef PROBLEM_SIZE
 #define PROBLEM_SIZE 1000
 #endif
@@ -46,50 +44,54 @@ int main(int argc, char* argv[]) {
         std::cout << "Matrix size: " << N << "x" << N << " (transposed)" << "\n";
         std::cout << "Concurrency (threads): " << Kokkos::DefaultExecutionSpace::concurrency() << "\n";
 
-        auto t0_host = std::chrono::high_resolution_clock::now();
+        using clock = std::chrono::high_resolution_clock;
+
         // Host-Daten: reproduzierbare Zufallszahlen
         std::mt19937 gen(42);
         std::uniform_real_distribution<double> dist(2.0, 5.0);
+        double allocation_ms = 0.0;
+        double initialization_ms = 0.0;
         
         // Matrix A (N x N) und Vektor x (N) - FIXED: zusammenhängender Speicher
+        auto t0 = clock::now();
         std::vector<double> hA(N * N);  // Flach als 1D-Array
         std::vector<double> hx(N);
+        auto t1 = clock::now();
+        allocation_ms += std::chrono::duration<double, std::milli>(t1 - t0).count();
         
+        t0 = clock::now();
         for (std::size_t i = 0; i < N; ++i) {
             for (std::size_t j = 0; j < N; ++j) {
                 hA[i * N + j] = dist(gen);  // Row-major indexing
             }
             hx[i] = dist(gen);
         }
-        
-        auto t1_host = std::chrono::high_resolution_clock::now();
-        auto ms_host = std::chrono::duration_cast<std::chrono::milliseconds>(t1_host - t0_host).count();
-        std::cout << "Host time: " << ms_host << " ms\n";
+        t1 = clock::now();
+        initialization_ms += std::chrono::duration<double, std::milli>(t1 - t0).count();
 
-        auto t0_device_alloc = std::chrono::high_resolution_clock::now();
+        t0 = clock::now();
         // Device-Views: Matrix A (N x N), Vektor x (N), Ergebnis y (N)
-        Kokkos::View<double**> A("A", N, N);
+        // LayoutRight = Row-Major (konsistent mit C++ Variante: A[i*N + j])
+        Kokkos::View<double**, Kokkos::LayoutRight> A("A", N, N);
         Kokkos::View<double*> x("x", N);
         Kokkos::View<double*> y("y", N);
-        auto t1_device_alloc = std::chrono::high_resolution_clock::now();
-        auto ms_device_alloc = std::chrono::duration_cast<std::chrono::milliseconds>(t1_device_alloc - t0_device_alloc).count();
-        std::cout << "Device alloc time: " << ms_device_alloc << " ms\n";
+        t1 = clock::now();
+        allocation_ms += std::chrono::duration<double, std::milli>(t1 - t0).count();
 
-        // Host-Views für deep_copy
-        Kokkos::View<double**, Kokkos::HostSpace, Kokkos::MemoryUnmanaged> hA_view((double*)hA.data(), N, N);
+        // Host-Views für deep_copy (Row-Major Layout - konsistent mit C++ Variante)
+        Kokkos::View<double**, Kokkos::LayoutRight, Kokkos::HostSpace, Kokkos::MemoryUnmanaged> hA_view((double*)hA.data(), N, N);
         Kokkos::View<double*, Kokkos::HostSpace, Kokkos::MemoryUnmanaged> hx_view(hx.data(), N);
 
-        auto t0_device_copy = std::chrono::high_resolution_clock::now();
+        t0 = clock::now();
         Kokkos::deep_copy(A, hA_view);
         Kokkos::deep_copy(x, hx_view);
         Kokkos::fence(); // Kopien wirklich fertig
-        auto t1_device_copy = std::chrono::high_resolution_clock::now();
-        auto ms_device_copy = std::chrono::duration_cast<std::chrono::milliseconds>(t1_device_copy - t0_device_copy).count();
-        std::cout << "H2D copy time: " << ms_device_copy << " ms\n";
+        t1 = clock::now();
+        initialization_ms += std::chrono::duration<double, std::milli>(t1 - t0).count();
 
-        using clock = std::chrono::high_resolution_clock;
+        std::cout << "Allocation + Initialization time total: " << (allocation_ms + initialization_ms) << " ms\n";
 
-        Kokkos::View<const double**> cA = A;
+        Kokkos::View<const double**, Kokkos::LayoutRight> cA = A;
         Kokkos::View<const double*> cx = x;
 
         // Optionales Warmup (nicht mitzählen, stabilisiert Caches/JIT etc.)
@@ -108,10 +110,12 @@ int main(int argc, char* argv[]) {
         total_ms = std::chrono::duration<double, std::milli>(t1_loop - t0_loop).count();
         double avg_ms = total_ms / repeats;
         
+        // Ergebnis vor Ausgabe auf Host kopieren
+        auto hy = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), y);
         // Ergebnis ausgeben (nur erste 5 Elemente)
         std::cout << "Result (first 5 elements): ";
         for (int i = 0; i < std::min(5, (int)N); ++i) {
-            std::cout << y(i) << " ";
+            std::cout << hy(i) << " ";
         }
         std::cout << "\n";
         

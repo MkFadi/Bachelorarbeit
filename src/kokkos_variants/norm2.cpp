@@ -1,16 +1,31 @@
-// dot_self.cpp - Kokkos Version mit einem Vektor (x * x)
+// norm2.cpp - Kokkos Version für Norm² (x · x)
 #include <Kokkos_Core.hpp>
 #include <chrono>
 #include <iostream>
 #include <random>
 #include <vector>
-#include <cstdint>
-#include "dot_fun.hpp"
 
 // compile-time fallback
 #ifndef PROBLEM_SIZE
 #define PROBLEM_SIZE 1000000
 #endif
+
+// Spezialisierter Kernel: pro Element einmal laden und quadrieren
+inline double kokkos_norm2_squared(const Kokkos::View<const double*>& x) {
+  using exec_t  = Kokkos::DefaultExecutionSpace;
+  using index_t = long long; // 64-bit Index
+
+  double result = 0.0;
+  auto policy = Kokkos::RangePolicy<exec_t, Kokkos::IndexType<index_t>>(0, (index_t)x.extent(0));
+
+  Kokkos::parallel_reduce("norm2_squared_double", policy,
+    KOKKOS_LAMBDA(const index_t i, double& upd) {
+      const double v = x(i);
+      upd += v * v; // ein Load, dann quadrieren
+    }, result);
+
+  return result; // Summe der Quadrate (ohne sqrt)
+}
 
 int main(int argc, char* argv[]) {
   Kokkos::initialize(argc, argv);
@@ -26,47 +41,52 @@ int main(int argc, char* argv[]) {
     std::cout << "Problem size: " << N << "\n";
     std::cout << "Concurrency (threads): " << Kokkos::DefaultExecutionSpace::concurrency() << "\n";
 
-    auto t0_host = std::chrono::high_resolution_clock::now();
+    using clock = std::chrono::high_resolution_clock;
+
     // Host-Daten: reproduzierbare Zufallszahlen (nur ein Vektor)
     std::mt19937 gen(42);
     std::uniform_real_distribution<double> dist(2.0, 5.0);
-    std::vector<double> hx(N);  // Nur ein Vektor
+    double allocation_ms = 0.0;
+    double initialization_ms = 0.0;
+
+    auto t0 = clock::now();
+    std::vector<double> hx(N);
+    auto t1 = clock::now();
+    allocation_ms += std::chrono::duration<double, std::milli>(t1 - t0).count();
+
+    t0 = clock::now();
     for (std::size_t i = 0; i < N; ++i) {
       hx[i] = dist(gen);
     }
-    auto t1_host = std::chrono::high_resolution_clock::now();
-    auto ms_host = std::chrono::duration_cast<std::chrono::milliseconds>(t1_host - t0_host).count();
-    std::cout << "Host time: " << ms_host << " ms\n";
+    t1 = clock::now();
+    initialization_ms += std::chrono::duration<double, std::milli>(t1 - t0).count();
 
-    auto t0_device_alloc = std::chrono::high_resolution_clock::now();
-    Kokkos::View<double*> x("x", N);  // Nur ein Device-Vektor
-    auto t1_device_alloc = std::chrono::high_resolution_clock::now();
-    auto ms_device_alloc = std::chrono::duration_cast<std::chrono::milliseconds>(t1_device_alloc - t0_device_alloc).count();
-    std::cout << "Device alloc time: " << ms_device_alloc << " ms\n";
+    t0 = clock::now();
+    Kokkos::View<double*> x("x", N);
+    t1 = clock::now();
+    allocation_ms += std::chrono::duration<double, std::milli>(t1 - t0).count();
 
     Kokkos::View<double*, Kokkos::HostSpace, Kokkos::MemoryUnmanaged> hx_view(hx.data(), N);
 
-    auto t0_device_copy = std::chrono::high_resolution_clock::now();
-    Kokkos::deep_copy(x, hx_view);  // Nur eine Kopie
+    t0 = clock::now();
+    Kokkos::deep_copy(x, hx_view);
     Kokkos::fence(); // Kopie wirklich fertig
-    auto t1_device_copy = std::chrono::high_resolution_clock::now();
-    auto ms_device_copy = std::chrono::duration_cast<std::chrono::milliseconds>(t1_device_copy - t0_device_copy).count();
-    std::cout << "H2D copy time: " << ms_device_copy << " ms\n";
+    t1 = clock::now();
+    initialization_ms += std::chrono::duration<double, std::milli>(t1 - t0).count();
 
-    using clock = std::chrono::high_resolution_clock;
+    std::cout << "Allocation + Initialization time total: " << (allocation_ms + initialization_ms) << " ms\n";
 
     Kokkos::View<const double*> cx = x;
 
     // Optionales Warmup (nicht mitzählen, stabilisiert Caches/JIT etc.)
-    double dot = kokkos_dot(cx, cx);  // x * x (Vektor mit sich selbst)
+    double dot = kokkos_norm2_squared(cx);
     Kokkos::fence();
 
     double total_ms = 0.0;
     auto t0_loop = clock::now();
 
     for (int r = 0; r < repeats; ++r) {
-      (void)kokkos_dot(cx, cx);  // x * x (Vektor mit sich selbst)
-      Kokkos::fence(); // sicherstellen, dass der Lauf abgeschlossen ist
+        (void)kokkos_norm2_squared(cx);
     }
     
     auto t1_loop = clock::now();
@@ -77,7 +97,7 @@ int main(int argc, char* argv[]) {
     std::cout << "Dot time average (" << repeats << " runs): " << avg_ms << " ms\n";
 
     // Performance-Metriken
-    double flops = 2.0 * N * repeats;  // 2 FLOPS pro Element (mult + add)
+    double flops = 2.0 * N * repeats;  // 1 mul + 1 add pro Element
     double gflops = flops / (total_ms / 1000.0) / 1e9;
     std::cout << "Performance: " << gflops << " GFLOP/s\n";
 
@@ -89,3 +109,5 @@ int main(int argc, char* argv[]) {
   Kokkos::finalize();
   return 0;
 }
+
+

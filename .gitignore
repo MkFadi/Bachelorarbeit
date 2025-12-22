@@ -1,8 +1,22 @@
-# Build directories
-build_*/
+# Build directories (NEVER commit these!)
+build*/
 build_openmp/
 build_serial/
+build_cpp/
+build_cuda/
+build_cuda_nativ/
+build_openmp_nativ/
 build_cpp_serial/
+
+# Result files (JSON)
+*.json
+*_results*.json
+benchmark_results.json
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
 
 # CMake generated files
 CMakeCache.txt
