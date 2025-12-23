@@ -196,7 +196,7 @@ else()
 
   if(NOT Kokkos_FOUND)
     include(FetchContent)
-    # Wähle hier eine Version/Tag deiner Wahl (Beispiel: 4.4.01). Stabiler als 'master'.
+    # Wähle hier eine Version/Tag
     FetchContent_Declare(
       kokkos
       URL https://github.com/kokkos/kokkos/archive/refs/tags/4.4.01.tar.gz
@@ -227,7 +227,6 @@ else()
   endif()
 
   # ---- Ziel definieren ----------------------------------------------------------
-  # kokkos_project executable wurde entfernt (main.cpp gelöscht)
 
   # Release als Default, falls nichts gesetzt wurde
   if(NOT CMAKE_BUILD_TYPE)
